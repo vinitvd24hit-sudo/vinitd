@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parivar Mart Stock Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { font-family: "Poppins", sans-serif; background: #f5f7fb; padding: 40px 0; color: #333; }
+    .container { max-width: 1100px; }
+    .header-bar { background: linear-gradient(90deg, #1d3557, #457b9d); color: #fff; padding: 25px; border-radius: 14px; margin-bottom: 30px; box-shadow: 0 8px 20px rgba(0,0,0,0.12); text-align: center; }
+    .header-bar h2 { font-weight: 600; margin-bottom: 6px; }
+    .header-bar p { margin-bottom: 14px; font-size: 0.95rem; opacity: 0.85; }
+    .badge { font-size: 0.9rem; padding: 7px 14px; border-radius: 30px; margin-right:5px; }
+    .card { border-radius: 14px; border: none; box-shadow: 0 6px 20px rgba(0,0,0,0.08); }
+    .card-body { background: #ffffff; border-radius: 14px; padding: 28px; }
+    thead.table-light th { background-color: #f0f2f5; font-weight: 600; text-transform: uppercase; font-size: 0.9rem; color: #495057; }
+    tbody tr:nth-child(even) { background-color: #f9fbfd; }
+    tbody tr:hover { background-color: #eef4fa; transition: background 0.3s; }
+    .btn-success { background-color: #2a9d8f; border: none; font-weight: 500; }
+    .btn-success:hover { background-color: #21867a; }
+    .btn-outline-secondary:hover { background-color: #f1f3f5; }
+    .btn-outline-success, .btn-outline-warning, .btn-outline-danger { border-radius: 8px !important; }
+    .low-stock { background-color: #ffe6e6 !important; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header-bar">
+    <h2>Parivar Mart Stock Management</h2>
+    <p>Manage Stock, Price, and Inventory Easily</p>
+    <div>
+      <span class="badge bg-light text-dark shadow-sm" id="totalCount">0 items</span>
+      <span class="badge bg-info text-dark shadow-sm" id="totalStock">0 stock</span>
+      <span class="badge bg-success text-dark shadow-sm" id="totalValue">₹0.00</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <!-- Add Product Form -->
+      <form id="productForm" class="row g-2 align-items-end">
+        <div class="col-md-2">
+          <input id="sku" class="form-control" placeholder="SKU" required>
+        </div>
+        <div class="col-md-3">
+          <input id="name" class="form-control" placeholder="Product Name" required>
+        </div>
+        <div class="col-md-2">
+          <input id="stock" type="number" min="0" class="form-control" placeholder="Stock" value="0">
+        </div>
+        <div class="col-md-2">
+          <input id="price" type="number" min="0" class="form-control" placeholder="Price" value="0">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-success w-100"><i class="bi bi-plus-circle"></i> Add</button>
+          <button type="button" id="clearBtn" class="btn btn-outline-secondary"><i class="bi bi-x-circle"></i></button>
+        </div>
+      </form>
+
+      <!-- Search & Sort -->
+      <div class="row mt-4">
+        <div class="col-md-6">
+          <input type="text" id="search" class="form-control" placeholder="Search by SKU or Name">
+        </div>
+        <div class="col-md-6 d-flex justify-content-end">
+          <select id="sort" class="form-select w-50">
+            <option value="">Sort by...</option>
+            <option value="sku-asc">SKU (A-Z)</option>
+            <option value="sku-desc">SKU (Z-A)</option>
+            <option value="name-asc">Name (A-Z)</option>
+            <option value="name-desc">Name (Z-A)</option>
+            <option value="stock-asc">Stock (Low → High)</option>
+            <option value="stock-desc">Stock (High → Low)</option>
+            <option value="price-asc">Price (Low → High)</option>
+            <option value="price-desc">Price (High → Low)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Stock Table -->
+      <div class="table-responsive mt-4">
+        <table class="table table-hover align-middle text-center">
+          <thead class="table-light">
+            <tr>
+              <th>SKU</th>
+              <th>Name</th>
+              <th class="text-end">Stock</th>
+              <th class="text-end">Price (₹)</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="list">
+            <tr><td colspan="5" class="text-muted">No products yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let products = JSON.parse(localStorage.getItem("products")) || [];
+let searchTerm = "";
+let sortOption = "";
+
+function render() {
+  const tbody = document.getElementById('list');
+  let filtered = products.filter(p =>
+    p.sku.toLowerCase().includes(searchTerm) ||
+    p.name.toLowerCase().includes(searchTerm)
+  );
+
+  if (sortOption) {
+    const [field, order] = sortOption.split("-");
+    filtered.sort((a, b) => {
+      if (field === "stock" || field === "price")
+        return order === "asc" ? a[field] - b[field] : b[field] - a[field];
+      return order === "asc" ? a[field].localeCompare(b[field]) : b[field].localeCompare(a[field]);
+    });
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-muted">No products found</td></tr>';
+  } else {
+    tbody.innerHTML = filtered.map((p, i) => `
+      <tr class="${p.stock < 5 ? 'low-stock' : ''}">
+        <td>${p.sku}</td>
+        <td>${p.name}</td>
+        <td class="text-end">${p.stock}</td>
+        <td class="text-end">₹${p.price.toFixed(2)}</td>
+        <td>
+          <div class="btn-group" role="group">
+            <button class="btn btn-sm btn-outline-success" onclick="increase(${i})"><i class="bi bi-plus-circle"></i></button>
+            <button class="btn btn-sm btn-outline-warning" onclick="decrease(${i})"><i class="bi bi-dash-circle"></i></button>
+            <button class="btn btn-sm btn-outline-danger" onclick="del(${i})"><i class="bi bi-trash"></i></button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById("totalCount").innerText = products.length + " items";
+  let totalStock = products.reduce((sum, p) => sum + p.stock, 0);
+  let totalValue = products.reduce((sum, p) => sum + (p.stock * p.price), 0);
+  document.getElementById("totalStock").innerText = totalStock + " stock";
+  document.getElementById("totalValue").innerText = "₹" + totalValue.toFixed(2);
+
+  localStorage.setItem("products", JSON.stringify(products));
+}
+
+document.getElementById("productForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  const sku = document.getElementById("sku").value.trim();
+  const name = document.getElementById("name").value.trim();
+  const stock = Number(document.getElementById("stock").value);
+  const price = Number(document.getElementById("price").value);
+
+  if(!sku || !name) return alert("Enter SKU & Name");
+  products.push({sku, name, stock, price});
+  render();
+  this.reset();
+});
+
+document.getElementById("clearBtn").addEventListener("click", function(){
+  document.getElementById("productForm").reset();
+});
+
+document.getElementById("search").addEventListener("input", function(){
+  searchTerm = this.value.trim().toLowerCase();
+  render();
+});
+
+document.getElementById("sort").addEventListener("change", function(){
+  sortOption = this.value;
+  render();
+});
+
+function increase(i) { products[i].stock++; render(); }
+function decrease(i) { if (products[i].stock > 0) products[i].stock--; render(); }
+function del(i) { products.splice(i,1); render(); }
+
+render(); // initial render
+</script>
+</body>
+</html>
+
+
